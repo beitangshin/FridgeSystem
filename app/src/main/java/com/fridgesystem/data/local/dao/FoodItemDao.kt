@@ -14,6 +14,9 @@ interface FoodItemDao {
     @Query("SELECT * FROM food_items WHERE fridgeId = :fridgeId ORDER BY updatedAt DESC")
     fun observeByFridge(fridgeId: Long): Flow<List<FoodItemEntity>>
 
+    @Query("SELECT * FROM food_items WHERE fridgeId = :fridgeId AND compartmentId = :compartmentId ORDER BY updatedAt DESC")
+    fun observeByFridgeAndCompartment(fridgeId: Long, compartmentId: Long): Flow<List<FoodItemEntity>>
+
     @Query("SELECT * FROM food_items WHERE id = :foodId LIMIT 1")
     fun observeById(foodId: Long): Flow<FoodItemEntity?>
 

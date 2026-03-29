@@ -26,6 +26,22 @@ interface InventoryTransactionDao {
     )
     fun observeByFridgeAndRange(fridgeId: Long, start: Long?, end: Long?): Flow<List<InventoryTransactionEntity>>
 
+    @Query(
+        """
+        SELECT * FROM inventory_transactions
+        WHERE fridgeId = :fridgeId AND compartmentId = :compartmentId
+        AND (:start IS NULL OR createdAt >= :start)
+        AND (:end IS NULL OR createdAt <= :end)
+        ORDER BY createdAt DESC
+        """
+    )
+    fun observeByCompartmentAndRange(
+        fridgeId: Long,
+        compartmentId: Long,
+        start: Long?,
+        end: Long?
+    ): Flow<List<InventoryTransactionEntity>>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(transaction: InventoryTransactionEntity): Long
 

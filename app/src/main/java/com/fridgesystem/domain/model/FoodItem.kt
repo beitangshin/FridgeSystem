@@ -5,6 +5,8 @@ import com.fridgesystem.data.model.UnitType
 data class FoodItem(
     val id: Long,
     val fridgeId: Long,
+    val compartmentId: Long,
+    val compartmentName: String? = null,
     val name: String,
     val quantity: Double,
     val unit: UnitType,

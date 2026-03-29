@@ -3,34 +3,55 @@ package com.fridgesystem.ui.fridge_list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fridgesystem.data.repository.FridgeRepository
+import com.fridgesystem.domain.model.FoodSearchResult
 import com.fridgesystem.domain.model.Fridge
+import com.fridgesystem.domain.model.VocabularyEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class FridgeListUiState(
     val fridges: List<Fridge> = emptyList(),
+    val searchQuery: String = "",
+    val searchResults: List<FoodSearchResult> = emptyList(),
+    val vocabularyPreview: List<VocabularyEntry> = emptyList(),
     val errorMessage: String? = null
 )
 
 @HiltViewModel
+@OptIn(ExperimentalCoroutinesApi::class)
 class FridgeListViewModel @Inject constructor(
     private val repository: FridgeRepository
 ) : ViewModel() {
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val searchQuery = MutableStateFlow("")
 
     val uiState: StateFlow<FridgeListUiState> = combine(
         repository.observeFridges(),
+        searchQuery,
+        searchQuery.flatMapLatest { repository.observeGlobalFoodSearch(it) },
+        repository.observeVocabulary(),
         errorMessage
-    ) { fridges, message ->
-        FridgeListUiState(fridges = fridges, errorMessage = message)
+    ) { fridges, query, searchResults, vocabulary, message ->
+        FridgeListUiState(
+            fridges = fridges,
+            searchQuery = query,
+            searchResults = if (query.isBlank()) emptyList() else searchResults,
+            vocabularyPreview = vocabulary.take(8),
+            errorMessage = message
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FridgeListUiState())
+
+    fun updateSearchQuery(value: String) {
+        searchQuery.value = value
+    }
 
     fun createFridge(name: String) {
         launchCatching { repository.createFridge(name) }
@@ -50,7 +71,7 @@ class FridgeListViewModel @Inject constructor(
 
     private fun launchCatching(block: suspend () -> Unit) {
         viewModelScope.launch {
-            runCatching { block() }.onFailure { errorMessage.value = it.message ?: "操作失败" }
+            runCatching { block() }.onFailure { errorMessage.value = it.message ?: "Operation failed" }
         }
     }
 }

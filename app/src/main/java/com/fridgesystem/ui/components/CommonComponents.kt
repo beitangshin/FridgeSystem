@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.fridgesystem.ui.common.LanguageManager
+import com.fridgesystem.ui.common.appStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,12 +40,19 @@ fun AppScaffold(
     actions: @Composable (() -> Unit) = {},
     content: @Composable (Modifier) -> Unit
 ) {
+    val strings = appStrings()
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                actions = { actions() }
+                actions = {
+                    actions()
+                    IconButton(onClick = { LanguageManager.toggle() }) {
+                        Icon(Icons.Default.Translate, contentDescription = strings.toggleLanguage)
+                    }
+                    Text(strings.languageTag)
+                }
             )
         }
     ) { paddingValues ->
@@ -75,15 +87,16 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = appStrings()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("确认") }
+            TextButton(onClick = onConfirm) { Text(strings.save) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
 }
@@ -97,6 +110,7 @@ fun TextInputDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = appStrings()
     var value by remember(initialValue) { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -113,7 +127,7 @@ fun TextInputDialog(
             TextButton(onClick = { onConfirm(value) }) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
 }

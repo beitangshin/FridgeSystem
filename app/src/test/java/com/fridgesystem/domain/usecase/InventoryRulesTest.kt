@@ -23,6 +23,16 @@ class InventoryRulesTest {
         rules.calculateNextQuantity(1.0, TransactionType.OUT, 2.0)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun `blank compartment name is rejected`() {
+        rules.validateCompartmentName("")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `move transaction is rejected by quantity calculator`() {
+        rules.calculateNextQuantity(1.0, TransactionType.MOVE, 1.0)
+    }
+
     @Test
     fun `in transaction increases inventory`() {
         assertEquals(3.5, rules.calculateNextQuantity(1.5, TransactionType.IN, 2.0), 0.0001)
