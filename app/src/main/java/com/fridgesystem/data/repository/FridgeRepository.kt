@@ -8,6 +8,8 @@ import com.fridgesystem.data.local.entity.FridgeEntity
 import com.fridgesystem.data.local.entity.InventoryTransactionEntity
 import com.fridgesystem.data.model.TransactionType
 import com.fridgesystem.data.model.UnitType
+import com.fridgesystem.data.sync.InventorySyncRuntime
+import com.fridgesystem.data.sync.RemoteInventoryChange
 import com.fridgesystem.domain.model.Compartment
 import com.fridgesystem.domain.model.CompartmentSummary
 import com.fridgesystem.domain.model.FoodItem
@@ -15,9 +17,11 @@ import com.fridgesystem.domain.model.FoodSearchResult
 import com.fridgesystem.domain.model.FoodStats
 import com.fridgesystem.domain.model.Fridge
 import com.fridgesystem.domain.model.InventoryTransaction
+import com.fridgesystem.domain.model.InventorySyncSnapshot
 import com.fridgesystem.domain.model.TimeRange
 import com.fridgesystem.domain.model.VocabularyEntry
 import com.fridgesystem.domain.usecase.InventoryRules
+import com.fridgesystem.domain.usecase.InventorySnapshotBuilder
 import com.fridgesystem.domain.usecase.SearchIndexBuilder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,7 +33,8 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class FridgeRepository @Inject constructor(
     private val database: AppDatabase,
-    private val inventoryRules: InventoryRules
+    private val inventoryRules: InventoryRules,
+    private val inventorySnapshotBuilder: InventorySnapshotBuilder
 ) {
     private val fridgeDao = database.fridgeDao()
     private val compartmentDao = database.compartmentDao()
@@ -161,12 +166,14 @@ class FridgeRepository @Inject constructor(
                 updatedAt = now
             )
         )
+        notifySyncChanged()
     }
 
     suspend fun renameFridge(fridgeId: Long, name: String) {
         inventoryRules.validateFridgeName(name)
         val current = requireNotNull(fridgeDao.getById(fridgeId))
         fridgeDao.update(current.copy(name = name.trim(), updatedAt = System.currentTimeMillis()))
+        notifySyncChanged()
     }
 
     suspend fun deleteFridge(fridgeId: Long) {
@@ -174,6 +181,7 @@ class FridgeRepository @Inject constructor(
             transactionDao.deleteByFridge(fridgeId)
             fridgeDao.getById(fridgeId)?.let { fridgeDao.delete(it) }
         }
+        notifySyncChanged()
     }
 
     suspend fun createCompartment(fridgeId: Long, name: String): Long {
@@ -182,7 +190,7 @@ class FridgeRepository @Inject constructor(
             throw IllegalArgumentException("Compartment name must be unique in a fridge")
         }
         val now = System.currentTimeMillis()
-        return compartmentDao.insert(
+        val id = compartmentDao.insert(
             CompartmentEntity(
                 fridgeId = fridgeId,
                 name = name.trim(),
@@ -190,6 +198,8 @@ class FridgeRepository @Inject constructor(
                 updatedAt = now
             )
         )
+        notifySyncChanged()
+        return id
     }
 
     suspend fun renameCompartment(compartmentId: Long, name: String) {
@@ -204,6 +214,7 @@ class FridgeRepository @Inject constructor(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        notifySyncChanged()
     }
 
     suspend fun deleteCompartment(compartmentId: Long) {
@@ -211,6 +222,7 @@ class FridgeRepository @Inject constructor(
         require(compartmentDao.countFoodItems(compartmentId) == 0) { "Cannot delete a box that still contains items" }
         require(compartmentDao.countByFridge(current.fridgeId) > 1) { "At least one box must remain in a storage space" }
         compartmentDao.delete(current)
+        notifySyncChanged()
     }
 
     suspend fun upsertFood(
@@ -232,7 +244,7 @@ class FridgeRepository @Inject constructor(
         require(compartment.fridgeId == fridgeId) { "Compartment does not belong to this fridge" }
 
         val now = System.currentTimeMillis()
-        return database.withTransaction {
+        val result = database.withTransaction {
             val existing = foodId?.let { foodItemDao.getById(it) }
             if (existing == null) {
                 val insertedId = foodItemDao.insert(
@@ -299,10 +311,13 @@ class FridgeRepository @Inject constructor(
                 existing.id
             }
         }
+        notifySyncChanged()
+        return result
     }
 
     suspend fun deleteFood(foodId: Long) {
         foodItemDao.getById(foodId)?.let { foodItemDao.delete(it) }
+        notifySyncChanged()
     }
 
     suspend fun applyInventoryChange(
@@ -333,6 +348,7 @@ class FridgeRepository @Inject constructor(
                 )
             )
         }
+        notifySyncChanged()
     }
 
     suspend fun moveFood(foodId: Long, targetCompartmentId: Long, note: String?) {
@@ -362,9 +378,133 @@ class FridgeRepository @Inject constructor(
                 )
             )
         }
+        notifySyncChanged()
     }
 
     suspend fun getDefaultCompartmentId(fridgeId: Long): Long? = compartmentDao.getFirstByFridge(fridgeId)?.id
+
+    suspend fun buildInventorySyncSnapshot(appVersion: String): InventorySyncSnapshot {
+        val fridges = fridgeDao.getAll().map { it.toDomain() }
+        val compartments = compartmentDao.getAll().map { it.toDomain() }
+        val foods = foodItemDao.getAll().map { it.toDomain() }
+        return inventorySnapshotBuilder.build(
+            appVersion = appVersion,
+            fridges = fridges,
+            compartments = compartments,
+            foods = foods
+        )
+    }
+
+    suspend fun applyRemoteChanges(changes: List<RemoteInventoryChange>): Long {
+        var maxSeq = 0L
+        changes.sortedBy { it.seq }.forEach { change ->
+            maxSeq = maxOf(maxSeq, change.seq)
+            when (change.type) {
+                "create_storage" -> applyRemoteCreateStorage(change)
+                "create_box" -> applyRemoteCreateBox(change)
+                "upsert_item" -> applyRemoteUpsertItem(change)
+                "move_item" -> applyRemoteMoveItem(change)
+                "delete_item" -> applyRemoteDeleteItem(change)
+            }
+        }
+        return maxSeq
+    }
+
+    private suspend fun applyRemoteCreateStorage(change: RemoteInventoryChange) {
+        val storageName = change.storageName ?: return
+        if (fridgeDao.getByName(storageName) != null) return
+        createRemoteFridge(storageName, change.createdAtMs)
+    }
+
+    private suspend fun applyRemoteCreateBox(change: RemoteInventoryChange) {
+        val storageName = change.storageName ?: return
+        val boxName = change.boxName ?: return
+        val fridge = ensureRemoteFridge(storageName, change.createdAtMs)
+        if (compartmentDao.getByFridgeAndName(fridge.id, boxName) != null) return
+        createRemoteCompartment(fridge.id, boxName, change.createdAtMs)
+    }
+
+    private suspend fun applyRemoteUpsertItem(change: RemoteInventoryChange) {
+        val storageName = change.storageName ?: return
+        val boxName = change.boxName ?: return
+        val itemName = change.itemName ?: return
+        val quantity = change.quantity ?: return
+        val unit = change.unit ?: return
+
+        val fridge = ensureRemoteFridge(storageName, change.createdAtMs)
+        val compartment = ensureRemoteCompartment(fridge.id, boxName, change.createdAtMs)
+        val existing = foodItemDao.getByFridgeAndName(fridge.id, itemName)
+        if (existing != null && existing.updatedAt > change.createdAtMs) return
+
+        upsertFood(
+            fridgeId = fridge.id,
+            foodId = existing?.id,
+            compartmentId = compartment.id,
+            name = itemName,
+            quantity = quantity,
+            unit = parseUnit(unit),
+            category = change.category,
+            note = change.note ?: "Synced from Telegram"
+        )
+    }
+
+    private suspend fun applyRemoteMoveItem(change: RemoteInventoryChange) {
+        val storageName = change.storageName ?: return
+        val itemName = change.itemName ?: return
+        val targetBoxName = change.targetBoxName ?: return
+        val fridge = ensureRemoteFridge(storageName, change.createdAtMs)
+        val existing = foodItemDao.getByFridgeAndName(fridge.id, itemName) ?: return
+        if (existing.updatedAt > change.createdAtMs) return
+        val targetCompartment = ensureRemoteCompartment(fridge.id, targetBoxName, change.createdAtMs)
+        if (existing.compartmentId == targetCompartment.id) return
+        moveFood(existing.id, targetCompartment.id, "Synced from Telegram")
+    }
+
+    private suspend fun applyRemoteDeleteItem(change: RemoteInventoryChange) {
+        val storageName = change.storageName ?: return
+        val itemName = change.itemName ?: return
+        val fridge = fridgeDao.getByName(storageName) ?: return
+        val existing = foodItemDao.getByFridgeAndName(fridge.id, itemName) ?: return
+        if (existing.updatedAt > change.createdAtMs) return
+        deleteFood(existing.id)
+    }
+
+    private suspend fun ensureRemoteFridge(name: String, timestamp: Long): FridgeEntity =
+        fridgeDao.getByName(name) ?: createRemoteFridge(name, timestamp)
+
+    private suspend fun createRemoteFridge(name: String, timestamp: Long): FridgeEntity {
+        val fridgeId = fridgeDao.insert(
+            FridgeEntity(
+                name = name.trim(),
+                createdAt = timestamp,
+                updatedAt = timestamp
+            )
+        )
+        createRemoteCompartment(fridgeId, "Default", timestamp)
+        return requireNotNull(fridgeDao.getById(fridgeId))
+    }
+
+    private suspend fun ensureRemoteCompartment(fridgeId: Long, name: String, timestamp: Long): CompartmentEntity =
+        compartmentDao.getByFridgeAndName(fridgeId, name) ?: createRemoteCompartment(fridgeId, name, timestamp)
+
+    private suspend fun createRemoteCompartment(fridgeId: Long, name: String, timestamp: Long): CompartmentEntity {
+        val compartmentId = compartmentDao.insert(
+            CompartmentEntity(
+                fridgeId = fridgeId,
+                name = name.trim(),
+                createdAt = timestamp,
+                updatedAt = timestamp
+            )
+        )
+        return requireNotNull(compartmentDao.getById(compartmentId))
+    }
+
+    private fun notifySyncChanged() {
+        InventorySyncRuntime.notifyLocalDataChanged()
+    }
+
+    private fun parseUnit(value: String): UnitType =
+        UnitType.entries.firstOrNull { it.displayName == value || it.name == value } ?: UnitType.PIECE
 }
 
 private fun CompartmentEntity.toDomain() = Compartment(

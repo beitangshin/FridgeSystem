@@ -8,4 +8,5 @@ object AppDestinations {
     const val FoodDetail = "food_detail"
     const val Stats = "stats"
     const val Vocabulary = "vocabulary"
+    const val RemoteDebug = "remote_debug"
 }

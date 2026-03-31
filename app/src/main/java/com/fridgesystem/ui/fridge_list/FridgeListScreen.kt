@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -47,9 +48,11 @@ fun FridgeListScreen(
     viewModel: FridgeListViewModel,
     onOpenFood: (Long) -> Unit,
     onOpenVocabulary: () -> Unit,
+    onOpenRemoteDebug: () -> Unit,
     onOpenFridge: (Long) -> Unit
 ) {
     val strings = appStrings()
+    val remoteDebugLabel = if (strings.languageTag == "EN") "Remote debug" else "远程调试"
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var dialogMode by remember { mutableStateOf<FridgeDialogMode?>(null) }
@@ -64,10 +67,13 @@ fun FridgeListScreen(
     AppScaffold(
         title = strings.storageSystem,
         actions = {
+            IconButton(onClick = onOpenRemoteDebug) {
+                Icon(Icons.Default.CloudUpload, contentDescription = remoteDebugLabel)
+            }
             IconButton(onClick = onOpenVocabulary) {
                 Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = strings.vocabulary)
             }
-        },
+        }
     ) { modifier ->
         androidx.compose.material3.Scaffold(
             modifier = modifier,
@@ -156,7 +162,9 @@ fun FridgeListScreen(
                 }) { Text(strings.delete) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { dialogMode = null }) { Text(strings.cancel) }
+                androidx.compose.material3.TextButton(onClick = { dialogMode = null }) {
+                    Text(strings.cancel)
+                }
             }
         )
 

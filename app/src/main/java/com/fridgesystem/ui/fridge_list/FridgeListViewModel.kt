@@ -33,18 +33,34 @@ class FridgeListViewModel @Inject constructor(
     private val errorMessage = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
 
+    private data class FridgeListBaseState(
+        val fridges: List<Fridge>,
+        val query: String,
+        val searchResults: List<FoodSearchResult>,
+        val vocabularyPreview: List<VocabularyEntry>
+    )
+
     val uiState: StateFlow<FridgeListUiState> = combine(
-        repository.observeFridges(),
-        searchQuery,
-        searchQuery.flatMapLatest { repository.observeGlobalFoodSearch(it) },
-        repository.observeVocabulary(),
+        combine(
+            repository.observeFridges(),
+            searchQuery,
+            searchQuery.flatMapLatest { repository.observeGlobalFoodSearch(it) },
+            repository.observeVocabulary()
+        ) { fridges, query, searchResults, vocabulary ->
+            FridgeListBaseState(
+                fridges = fridges,
+                query = query,
+                searchResults = if (query.isBlank()) emptyList() else searchResults,
+                vocabularyPreview = vocabulary.take(8)
+            )
+        },
         errorMessage
-    ) { fridges, query, searchResults, vocabulary, message ->
+    ) { base, message ->
         FridgeListUiState(
-            fridges = fridges,
-            searchQuery = query,
-            searchResults = if (query.isBlank()) emptyList() else searchResults,
-            vocabularyPreview = vocabulary.take(8),
+            fridges = base.fridges,
+            searchQuery = base.query,
+            searchResults = base.searchResults,
+            vocabularyPreview = base.vocabularyPreview,
             errorMessage = message
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FridgeListUiState())

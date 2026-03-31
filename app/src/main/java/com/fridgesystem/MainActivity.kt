@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.fridgesystem.navigation.AppNavGraph
+import com.fridgesystem.data.sync.InventorySyncPreferences
 import com.fridgesystem.ui.common.LanguageManager
 import com.fridgesystem.ui.common.ProvideAppStrings
 import com.fridgesystem.ui.theme.FridgeSystemTheme
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LanguageManager.initialize(this)
+        InventorySyncPreferences.initialize(this)
         enableEdgeToEdge()
         setContent {
             val language by LanguageManager.language.collectAsState()

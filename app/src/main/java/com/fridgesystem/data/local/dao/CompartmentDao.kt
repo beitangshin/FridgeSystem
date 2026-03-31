@@ -20,6 +20,12 @@ interface CompartmentDao {
     @Query("SELECT * FROM compartments WHERE id = :compartmentId LIMIT 1")
     suspend fun getById(compartmentId: Long): CompartmentEntity?
 
+    @Query("SELECT * FROM compartments WHERE fridgeId = :fridgeId AND name = :name LIMIT 1")
+    suspend fun getByFridgeAndName(fridgeId: Long, name: String): CompartmentEntity?
+
+    @Query("SELECT * FROM compartments ORDER BY name ASC")
+    suspend fun getAll(): List<CompartmentEntity>
+
     @Query("SELECT * FROM compartments WHERE fridgeId = :fridgeId ORDER BY name ASC LIMIT 1")
     suspend fun getFirstByFridge(fridgeId: Long): CompartmentEntity?
 

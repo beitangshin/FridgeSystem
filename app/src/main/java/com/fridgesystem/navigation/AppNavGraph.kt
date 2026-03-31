@@ -18,6 +18,8 @@ import com.fridgesystem.ui.fridge_detail.FridgeDetailScreen
 import com.fridgesystem.ui.fridge_detail.FridgeDetailViewModel
 import com.fridgesystem.ui.fridge_list.FridgeListScreen
 import com.fridgesystem.ui.fridge_list.FridgeListViewModel
+import com.fridgesystem.ui.remote_debug.RemoteDebugScreen
+import com.fridgesystem.ui.remote_debug.RemoteDebugViewModel
 import com.fridgesystem.ui.stats.StatsScreen
 import com.fridgesystem.ui.stats.StatsViewModel
 import com.fridgesystem.ui.vocabulary.VocabularyScreen
@@ -42,6 +44,9 @@ fun AppNavGraph(
                 },
                 onOpenVocabulary = {
                     navController.navigate(AppDestinations.Vocabulary)
+                },
+                onOpenRemoteDebug = {
+                    navController.navigate(AppDestinations.RemoteDebug)
                 },
                 onOpenFridge = { fridgeId ->
                     navController.navigate("${AppDestinations.FridgeDetail}/$fridgeId")
@@ -126,6 +131,13 @@ fun AppNavGraph(
         composable(AppDestinations.Vocabulary) {
             val viewModel: VocabularyViewModel = hiltViewModel()
             VocabularyScreen(
+                viewModel = viewModel,
+                onBack = navController::popBackStack
+            )
+        }
+        composable(AppDestinations.RemoteDebug) {
+            val viewModel: RemoteDebugViewModel = hiltViewModel()
+            RemoteDebugScreen(
                 viewModel = viewModel,
                 onBack = navController::popBackStack
             )
