@@ -21,6 +21,8 @@ data class InventoryTransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val fridgeId: Long,
     val foodItemId: Long,
+    val compartmentId: Long?,
+    val relatedCompartmentId: Long?,
     val type: String,
     val delta: Double,
     val unit: String,

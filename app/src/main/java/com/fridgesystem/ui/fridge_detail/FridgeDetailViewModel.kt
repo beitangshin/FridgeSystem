@@ -3,9 +3,8 @@ package com.fridgesystem.ui.fridge_detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fridgesystem.data.model.TransactionType
 import com.fridgesystem.data.repository.FridgeRepository
-import com.fridgesystem.domain.model.FoodItem
+import com.fridgesystem.domain.model.CompartmentSummary
 import com.fridgesystem.domain.model.Fridge
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -18,8 +17,7 @@ import kotlinx.coroutines.launch
 
 data class FridgeDetailUiState(
     val fridge: Fridge? = null,
-    val foods: List<FoodItem> = emptyList(),
-    val searchQuery: String = "",
+    val compartments: List<CompartmentSummary> = emptyList(),
     val errorMessage: String? = null
 )
 
@@ -29,40 +27,38 @@ class FridgeDetailViewModel @Inject constructor(
     private val repository: FridgeRepository
 ) : ViewModel() {
     private val fridgeId: Long = checkNotNull(savedStateHandle["fridgeId"])
-    private val searchQuery = MutableStateFlow("")
     private val errorMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<FridgeDetailUiState> = combine(
         repository.observeFridge(fridgeId),
-        repository.observeFoodItems(fridgeId),
-        searchQuery,
+        repository.observeCompartmentSummaries(fridgeId),
         errorMessage
-    ) { fridge, foods, query, error ->
+    ) { fridge, compartments, error ->
         FridgeDetailUiState(
             fridge = fridge,
-            foods = foods.filter {
-                query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)
-            },
-            searchQuery = query,
+            compartments = compartments,
             errorMessage = error
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FridgeDetailUiState())
 
-    fun updateSearchQuery(value: String) {
-        searchQuery.value = value
-    }
-
-    fun applyChange(foodId: Long, type: TransactionType, amount: Double, note: String?) {
+    fun createCompartment(name: String) {
         viewModelScope.launch {
-            runCatching { repository.applyInventoryChange(foodId, type, amount, note) }
-                .onFailure { errorMessage.value = it.message ?: "库存变更失败" }
+            runCatching { repository.createCompartment(fridgeId, name) }
+                .onFailure { errorMessage.value = it.message ?: "Failed to create compartment" }
         }
     }
 
-    fun deleteFood(foodId: Long) {
+    fun renameCompartment(compartmentId: Long, name: String) {
         viewModelScope.launch {
-            runCatching { repository.deleteFood(foodId) }
-                .onFailure { errorMessage.value = it.message ?: "删除失败" }
+            runCatching { repository.renameCompartment(compartmentId, name) }
+                .onFailure { errorMessage.value = it.message ?: "Failed to rename box" }
+        }
+    }
+
+    fun deleteCompartment(compartmentId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.deleteCompartment(compartmentId) }
+                .onFailure { errorMessage.value = it.message ?: "Failed to delete box" }
         }
     }
 

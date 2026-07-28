@@ -10,6 +10,7 @@ import com.fridgesystem.domain.model.TimeRange
 import com.fridgesystem.domain.usecase.TimeRangeFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,11 +18,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
-enum class StatsRange(val label: String) {
-    TODAY("今天"),
-    WEEK("本周"),
-    MONTH("本月"),
-    ALL("全部")
+enum class StatsRange {
+    TODAY,
+    WEEK,
+    MONTH,
+    ALL
 }
 
 data class StatsUiState(
@@ -32,6 +33,7 @@ data class StatsUiState(
 )
 
 @HiltViewModel
+@OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: FridgeRepository,

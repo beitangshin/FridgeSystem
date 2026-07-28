@@ -1,65 +1,101 @@
-# FridgeSystem
+# StorageSystem
 
-安卓冰箱食物出入库管理应用，基于 Kotlin、Jetpack Compose、MVVM、Room、Coroutines/Flow 和 Hilt。
+Android inventory management app for fridges, cabinets, and other storage spaces.
 
-## 已实现
+## Features
 
-- 多冰箱管理：创建、重命名、删除、切换
-- 库存管理：新增、编辑、删除食物，支持搜索
-- 出入库管理：入库、出库、自动记录流水
-- 统计：按冰箱查看当前库存、流水和时间范围过滤
-- 业务规则：名称非空、数量大于 0、单位必填、库存不能减到 0 以下、同冰箱食物名唯一、编辑库存生成 `ADJUST`
-- 测试：JUnit 单元测试和基础 Compose Instrumented Test
+- Multiple storage spaces with create, rename, delete, and switch support
+- Compartments inside each storage space
+- Food inventory add, edit, delete, stock in, stock out, and move between compartments
+- Real-time transaction history and statistics
+- Global fuzzy search with location display
+- Vocabulary page showing all searchable terms in the system
+- Sync upload from phone to Raspberry Pi agent
+- Periodic bidirectional sync between phone and Raspberry Pi on the same Wi-Fi
+- Telegram-side inventory edits that sync back to the phone
+- Dedicated remote debug screen for sync setup, connection testing, manual upload, and manual pull
 
-## 项目结构
+## Tech Stack
 
-```text
-app/src/main/java/com/fridgesystem/
-  data/
-  domain/
-  ui/
-  di/
-  navigation/
-```
+- Kotlin
+- Jetpack Compose
+- MVVM + Repository
+- Room
+- Coroutines + Flow
+- Hilt
 
-## 构建要求
-
-- JDK 17 或更高
-- Android SDK Platform 35
-- Android Build Tools
-- Gradle 8.x
-
-## Debug APK
+## Build Debug APK
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-生成物路径：
+APK output:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 单元测试
+## Run Unit Tests
 
 ```bash
 ./gradlew testDebugUnitTest
 ```
 
-## UI / 集成测试
+## Inventory Sync
 
-```bash
-./gradlew connectedDebugAndroidTest
-```
+The app now supports bidirectional inventory sync with the `privateAgent` project running on your Raspberry Pi.
 
-需要已启动的模拟器或已连接的 Android 设备。
+What it does:
 
-## Release 说明
+- Any local storage, box, or item change triggers an automatic sync upload to the Pi.
+- The app periodically checks the Pi for pending Telegram-side inventory changes.
+- Telegram changes are applied once on the phone, then acknowledged back to the Pi.
+- Sync avoids dead loops by treating Pi-originated changes as one-time queued operations.
+- If the same data was changed on both sides and the phone has the newer local timestamp, the phone wins.
 
-当前 `release` 构建已配置基础 buildType，正式发布前需要补充：
+Current protocol rules:
 
-- 签名配置
-- 混淆和资源裁剪策略
-- 版本号管理
-- Play 上架所需的隐私与权限审查
+- Phone data is the final source of truth when conflicts are detected.
+- Pi keeps a change queue for Telegram-originated edits.
+- The phone pulls queued changes, applies or skips them once, then uploads a fresh full snapshot with the latest acknowledged change sequence.
+- A Pi-side change never generates another Pi-side change when it comes back from the phone.
+
+### Phone Setup
+
+1. Start `privateAgent` on the Raspberry Pi with inventory sync enabled.
+2. Make sure the phone and Pi are on the same Wi-Fi.
+3. Open the app main page and tap the cloud icon to enter `Remote Debug`.
+4. Fill in the Pi URL, for example `http://192.168.1.20:8765`
+5. Fill in the sync token if configured on the Pi.
+6. Tap `Test connection` to verify the endpoint.
+7. Tap `Upload now` once to establish the first snapshot.
+
+After that:
+
+- local edits auto-upload
+- periodic remote checks run automatically in-app and also through background `WorkManager` scheduling
+- remote Telegram edits sync back to the app
+- the Remote Debug page shows the latest sync result, last successful sync time, and last applied remote sequence
+
+### Tested Sync-Related Code
+
+- Snapshot building and hierarchy serialization
+- Sync payload build and remote change parsing
+- Background sync runtime and end-to-end build stability
+- Existing inventory rules and search behavior
+
+## Backup Notes
+
+- App data is stored locally in the Room database file `fridge-system.db`.
+- Normal app restarts do not remove data.
+- Upgrading to a new APK with the same `applicationId` usually keeps app data, but database schema changes require proper Room migrations.
+- The project currently uses Room local storage, so backup should be treated as a product feature rather than relying only on system behavior.
+
+### Planned Backup Strategy
+
+- Add an in-app manual backup feature.
+- Add an in-app restore feature.
+- Prefer JSON export/import for better forward compatibility across app versions.
+- If future updates are installed from inside the app, perform an automatic backup before launching the APK installer.
+- If users install APK files directly from outside the app, a guaranteed pre-install automatic backup is not possible.

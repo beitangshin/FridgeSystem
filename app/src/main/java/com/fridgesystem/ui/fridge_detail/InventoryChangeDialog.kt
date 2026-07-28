@@ -1,5 +1,8 @@
 package com.fridgesystem.ui.fridge_detail
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -11,12 +14,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.unit.dp
 import com.fridgesystem.data.model.TransactionType
 import com.fridgesystem.domain.model.FoodItem
+import com.fridgesystem.ui.common.appStrings
 
 @Composable
 fun InventoryChangeDialog(
@@ -25,9 +26,10 @@ fun InventoryChangeDialog(
     onConfirm: (Double, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = appStrings()
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    val title = if (type == TransactionType.IN) "入库" else "出库"
+    val title = if (type == TransactionType.IN) strings.stockIn else strings.stockOut
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -37,25 +39,25 @@ fun InventoryChangeDialog(
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
-                    label = { Text("数量 (${food.unit.displayName})") },
+                    label = { Text(strings.quantityWithUnit(food.unit.displayName)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("备注") },
+                    label = { Text(strings.note) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             Button(onClick = { onConfirm(amount.toDoubleOrNull() ?: 0.0, note) }) {
-                Text("提交")
+                Text(strings.submit)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(strings.cancel)
             }
         }
     )

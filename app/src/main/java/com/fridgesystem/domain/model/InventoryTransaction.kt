@@ -7,6 +7,8 @@ data class InventoryTransaction(
     val id: Long,
     val fridgeId: Long,
     val foodItemId: Long,
+    val compartmentId: Long?,
+    val relatedCompartmentId: Long?,
     val type: TransactionType,
     val delta: Double,
     val unit: UnitType,

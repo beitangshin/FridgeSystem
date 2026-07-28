@@ -14,11 +14,20 @@ interface FoodItemDao {
     @Query("SELECT * FROM food_items WHERE fridgeId = :fridgeId ORDER BY updatedAt DESC")
     fun observeByFridge(fridgeId: Long): Flow<List<FoodItemEntity>>
 
+    @Query("SELECT * FROM food_items WHERE fridgeId = :fridgeId AND compartmentId = :compartmentId ORDER BY updatedAt DESC")
+    fun observeByFridgeAndCompartment(fridgeId: Long, compartmentId: Long): Flow<List<FoodItemEntity>>
+
     @Query("SELECT * FROM food_items WHERE id = :foodId LIMIT 1")
     fun observeById(foodId: Long): Flow<FoodItemEntity?>
 
     @Query("SELECT * FROM food_items WHERE id = :foodId LIMIT 1")
     suspend fun getById(foodId: Long): FoodItemEntity?
+
+    @Query("SELECT * FROM food_items WHERE fridgeId = :fridgeId AND name = :name LIMIT 1")
+    suspend fun getByFridgeAndName(fridgeId: Long, name: String): FoodItemEntity?
+
+    @Query("SELECT * FROM food_items ORDER BY updatedAt DESC")
+    suspend fun getAll(): List<FoodItemEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM food_items WHERE fridgeId = :fridgeId AND name = :name AND id != :excludeId)")
     suspend fun existsName(fridgeId: Long, name: String, excludeId: Long = -1): Boolean

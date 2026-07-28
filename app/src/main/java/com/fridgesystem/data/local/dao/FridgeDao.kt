@@ -20,6 +20,12 @@ interface FridgeDao {
     @Query("SELECT * FROM fridges WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): FridgeEntity?
 
+    @Query("SELECT * FROM fridges WHERE name = :name LIMIT 1")
+    suspend fun getByName(name: String): FridgeEntity?
+
+    @Query("SELECT * FROM fridges ORDER BY updatedAt DESC")
+    suspend fun getAll(): List<FridgeEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(fridge: FridgeEntity): Long
 

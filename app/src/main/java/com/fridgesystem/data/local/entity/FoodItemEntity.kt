@@ -13,16 +13,24 @@ import androidx.room.PrimaryKey
             parentColumns = ["id"],
             childColumns = ["fridgeId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CompartmentEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["compartmentId"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index(value = ["fridgeId"]),
+        Index(value = ["compartmentId"]),
         Index(value = ["fridgeId", "name"], unique = true)
     ]
 )
 data class FoodItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val fridgeId: Long,
+    val compartmentId: Long,
     val name: String,
     val quantity: Double,
     val unit: String,
