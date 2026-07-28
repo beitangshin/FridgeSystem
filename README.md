@@ -1,6 +1,6 @@
-# StorageSystem
+# FridgeSystem
 
-Android inventory management app for fridges, cabinets, and other storage spaces.
+An offline-first Android inventory application for fridges, cabinets, and other household storage spaces. It demonstrates a complete Compose product flow: structured inventory, searchable local data, transaction history, and optional LAN synchronization.
 
 ## Features
 
@@ -24,6 +24,18 @@ Android inventory management app for fridges, cabinets, and other storage spaces
 - Coroutines + Flow
 - Hilt
 
+## Architecture
+
+```text
+Jetpack Compose screens
+        -> ViewModels
+        -> Repository and domain use cases
+        -> Room database
+        -> optional LAN sync runtime / WorkManager
+```
+
+The domain layer owns inventory rules, search-index construction, snapshots, and time ranges. The UI remains state-driven through ViewModels, while Room provides durable local storage and Flow-backed updates.
+
 ## Build Debug APK
 
 ```bash
@@ -42,9 +54,9 @@ app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest
 ```
 
-## Inventory Sync
+## Optional inventory sync
 
-The app now supports bidirectional inventory sync with the `privateAgent` project running on your Raspberry Pi.
+The app supports bidirectional inventory sync with a separately configured local agent on the same network. That agent and its credentials are intentionally not part of this public repository.
 
 What it does:
 
@@ -63,7 +75,7 @@ Current protocol rules:
 
 ### Phone Setup
 
-1. Start `privateAgent` on the Raspberry Pi with inventory sync enabled.
+1. Start a compatible inventory-sync agent on the Raspberry Pi with sync enabled.
 2. Make sure the phone and Pi are on the same Wi-Fi.
 3. Open the app main page and tap the cloud icon to enter `Remote Debug`.
 4. Fill in the Pi URL, for example `http://192.168.1.20:8765`
@@ -77,6 +89,8 @@ After that:
 - periodic remote checks run automatically in-app and also through background `WorkManager` scheduling
 - remote Telegram edits sync back to the app
 - the Remote Debug page shows the latest sync result, last successful sync time, and last applied remote sequence
+
+The sync endpoint and token are user-provided at runtime; do not commit them to source control.
 
 ### Tested Sync-Related Code
 
@@ -99,3 +113,7 @@ After that:
 - Prefer JSON export/import for better forward compatibility across app versions.
 - If future updates are installed from inside the app, perform an automatic backup before launching the APK installer.
 - If users install APK files directly from outside the app, a guaranteed pre-install automatic backup is not possible.
+
+## Project boundaries
+
+This repository contains the Android client and its testable synchronization protocol only. It does not include a deployed sync service, household data, access tokens, or released APK artifacts.
